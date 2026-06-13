@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鷺銅山・鵜峠鉱山 フィールドワーク データベース</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "游ゴシック", "Yu Gothic", "Hiragino Sans", sans-serif;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header {
+    background: #5d4037; color: #fff; padding: 8px 14px;
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  header .meta { font-size: 11px; opacity: 0.85; }
+  header .toggle-sidebar {
+    margin-left: auto; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4);
+    color: #fff; padding: 3px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;
+  }
+  header .toggle-sidebar:hover { background: rgba(255,255,255,0.3); }
+
+  #toolbar {
+    background: #f6f3f0; padding: 6px 12px;
+    border-bottom: 1px solid #e0d8d0;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 12px; flex-shrink: 0;
+  }
+  #toolbar .label { color: #555; margin-right: 4px; font-weight: 600; }
+  #toolbar label.cat {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 12px;
+    background: #fff; border: 1px solid #d6cabf;
+    cursor: pointer; user-select: none;
+  }
+  #toolbar label.cat:hover { background: #f0e8e0; }
+  #toolbar label.cat input { margin: 0; }
+  #toolbar label.option {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 4px;
+    background: #fff; border: 1px solid #d6cabf;
+    cursor: pointer; user-select: none;
+  }
+  #toolbar label.option:hover { background: #f0e8e0; }
+  #toolbar .stats { margin-left: auto; color: #666; font-size: 11px; }
+  #toolbar button {
+    border: 1px solid #d6cabf; background: #fff;
+    padding: 3px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;
+  }
+  #toolbar button:hover { background: #f0e8e0; }
+
+  #main { display: flex; flex: 1; min-height: 0; }
+  #sidebar {
+    width: 300px; flex-shrink: 0;
+    background: #fff; border-right: 1px solid #e0d8d0;
+    overflow-y: auto;
+    transition: margin-left 0.2s;
+  }
+  #sidebar.hidden { margin-left: -300px; }
+  #sidebar .filter-input {
+    width: 100%; padding: 6px 10px; border: 0; border-bottom: 1px solid #e8e0d8;
+    font-size: 12px; outline: none;
+  }
+  #sidebar .item {
+    display: flex; gap: 8px; padding: 6px 10px;
+    border-bottom: 1px solid #f4efea;
+    cursor: pointer; align-items: flex-start;
+  }
+  #sidebar .item:hover { background: #f7f1ea; }
+  #sidebar .item.active { background: #efe2d4; }
+  #sidebar .item img {
+    width: 60px; height: 45px; object-fit: cover; border-radius: 3px; flex-shrink: 0;
+  }
+  #sidebar .item .info { font-size: 11px; line-height: 1.4; min-width: 0; flex: 1; }
+  #sidebar .item .file { font-weight: 600; color: #5d4037; font-size: 11px; }
+  #sidebar .item .time { color: #888; font-size: 10px; margin-left: 4px; }
+  #sidebar .item .section-label { color: #5d4037; font-size: 9px; background: #f0e4d6; padding: 0 5px; border-radius: 6px; }
+  #sidebar .item .badges { display: flex; gap: 2px; margin-top: 2px; flex-wrap: wrap; }
+  #sidebar .item .badge {
+    background: #5d4037; color: #fff; padding: 0 5px; border-radius: 6px; font-size: 9px;
+  }
+
+  #map { flex: 1; }
+
+  .leaflet-popup-content {
+    margin: 8px 10px; font-size: 12px; line-height: 1.5;
+    width: 280px !important;
+  }
+  .popup-thumb {
+    display: block; width: 260px; height: auto; cursor: pointer;
+    border-radius: 4px; margin-bottom: 6px;
+    transition: opacity 0.15s;
+  }
+  .popup-thumb:hover { opacity: 0.85; }
+  .popup-hole-badge {
+    display: inline-block; color: #fff; font-weight: 700; font-size: 12px;
+    padding: 2px 9px; border-radius: 12px; margin-bottom: 5px;
+  }
+  .popup-hole-badge.tate { background: #c62828; }
+  .popup-hole-badge.yoko { background: #00838f; }
+  .popup-fix { font-size: 10px; color: #777; margin: -2px 0 4px; }
+  .popup-nophoto { font-size: 11px; color: #8a6d3b; background:#fcf8e3; border:1px solid #f0e0a8; padding:5px 8px; border-radius:4px; margin-bottom:6px; }
+  #sidebar .item .item-noimg { width:60px; height:45px; flex-shrink:0; border-radius:3px; background:#eee; color:#999; font-size:9px; display:flex; align-items:center; justify-content:center; }
+  .popup-file { font-weight: 600; color: #5d4037; }
+  .popup-time { color: #888; font-size: 11px; margin-left: 4px; }
+  .popup-section { margin-top: 6px; }
+  .popup-section .h { color: #5d4037; font-size: 10px; font-weight: 600; display: block; margin-bottom: 2px; }
+  .popup-section .body { color: #333; font-size: 11px; line-height: 1.5; }
+  .popup-narration {
+    background: #f8f4ee; padding: 6px 8px; border-radius: 4px;
+    border-left: 3px solid #b07d2c; margin-top: 6px; font-size: 11px; line-height: 1.5;
+  }
+  .popup-narration .speaker { color: #8b6914; font-weight: 600; font-size: 10px; }
+  .popup-cats { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 3px; }
+  .popup-cats span {
+    background: #5d4037; color: #fff;
+    padding: 1px 6px; border-radius: 8px; font-size: 10px;
+  }
+  .popup-route-section {
+    display: inline-block; background: #f0e4d6; color: #5d4037;
+    padding: 1px 6px; border-radius: 8px; font-size: 10px; margin-left: 4px;
+  }
+  .popup-photo-count {
+    display: inline-block; background: #eee; color: #666;
+    padding: 1px 6px; border-radius: 8px; font-size: 10px; margin-left: 4px;
+  }
+  .popup-notes { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #d6cabf; }
+  .popup-note-item { margin-bottom: 4px; }
+  .popup-note-label { font-size: 9px; font-weight: 600; padding: 0 4px; border-radius: 3px; }
+  .popup-note-label.tourism { background: #e8f5e9; color: #2e7d32; }
+  .popup-note-label.academic { background: #e3f2fd; color: #1565c0; }
+  .popup-note-text { font-size: 11px; color: #444; margin-top: 1px; }
+
+  /* 拡大モーダル */
+  #modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92); z-index: 9999;
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 12px;
+  }
+  #modal.show { display: flex; }
+  #modal-image-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    cursor: zoom-out; min-height: 0; width: 100%;
+  }
+  #modal-img {
+    max-width: 100%; max-height: 100%;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.5);
+    border-radius: 4px;
+  }
+  #modal-caption {
+    color: #fff; margin-top: 8px; font-size: 12px;
+    background: rgba(0,0,0,0.5); padding: 6px 14px; border-radius: 4px;
+    text-align: center; max-width: 90%;
+  }
+  #modal-close {
+    position: absolute; top: 8px; right: 12px; z-index: 10;
+    background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+    color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px;
+  }
+  #modal-close:hover { background: rgba(255,255,255,0.3); }
+  #modal-sub-nav {
+    display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; max-width: 90%;
+  }
+  #modal-sub-nav img {
+    width: 50px; height: 38px; object-fit: cover; border-radius: 3px; cursor: pointer;
+    border: 2px solid transparent; opacity: 0.6;
+  }
+  #modal-sub-nav img.active { border-color: #fff; opacity: 1; }
+  #modal-sub-nav img:hover { opacity: 0.9; }
+
+  /* 凡例 */
+  #legend {
+    position: absolute; bottom: 24px; left: 12px; z-index: 1000;
+    background: rgba(255,255,255,0.93); border: 1px solid #ccc;
+    border-radius: 6px; padding: 8px 10px; font-size: 11px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.15); max-width: 200px;
+  }
+  #legend .legend-title {
+    font-weight: 700; font-size: 11px; color: #333; margin-bottom: 4px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #legend .legend-toggle {
+    background: none; border: none; cursor: pointer; font-size: 13px; color: #888; padding: 0;
+  }
+  #legend .legend-body { display: flex; flex-direction: column; gap: 2px; }
+  #legend.collapsed .legend-body { display: none; }
+  #legend .legend-row { display: flex; align-items: center; gap: 6px; }
+  #legend .legend-dot {
+    width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff;
+    box-shadow: 0 0 2px rgba(0,0,0,0.3); flex-shrink: 0;
+  }
+  #legend .legend-label { color: #444; font-size: 10px; }
+
+  /* マーカー（文脈点：控えめなドット） */
+  .photo-marker {
+    width: 13px; height: 13px;
+    background: #b0a99f; border: 1.5px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35); opacity: 0.85;
+  }
+  .section-林道・はん場・技師館跡 { background: #a1887f; }
+  .section-石垣・大遺構 { background: #8d6e63; }
+  .section-竪穴群 { background: #b0a99f; }
+  .section-横穴・川沿い・八千代川橋 { background: #4db6ac; }
+  .section-鵜鷺コミセン展示室 { background: #64b5f6; }
+  .section-鷺浦集落・記念写真 { background: #ba68c8; }
+
+  /* 穴マーカー（主役：番号を常時表示） */
+  .hole-marker {
+    width: 28px; height: 28px;
+    background: #c62828; border: 3px solid #fff;
+    border-radius: 50%;
+    color: #fff; font-weight: 800; font-size: 14px; font-family: sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+    line-height: 1;
+  }
+  .hole-marker.yokoana {
+    background: #00838f; border-radius: 6px;
+  }
+  .hole-marker:hover { transform: scale(1.12); }
+  /* 穴クラスタ（密集した穴をまとめる印） */
+  .hole-cluster {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #c62828; border: 3px solid #fff;
+    color: #fff; font-weight: 800; font-size: 15px; font-family: sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 7px rgba(0,0,0,0.6);
+  }
+  .hole-cluster small { font-size: 9px; font-weight: 600; margin-left: 1px; }
+
+  @media (max-width: 768px) {
+    #sidebar { position: absolute; z-index: 500; top: 0; bottom: 0; left: 0; height: 100%; box-shadow: 2px 0 8px rgba(0,0,0,0.2); }
+    #sidebar.hidden { left: -300px; margin-left: 0; box-shadow: none; }
+    header h1 { font-size: 13px; }
+    header .meta { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="toggle-sidebar" id="btn-sidebar">☰ 一覧</button>
+    <h1>鷺銅山・鵜峠鉱山 フィールドワーク</h1>
+    <div class="meta">2026-06-11 安部勇さん案内 ／ 穴 計9か所（竪穴6＋横穴3・重心測位）／ 全148枚 ／ 撮影：守山基樹</div>
+  </header>
+  <div id="toolbar">
+    <span class="label">カテゴリ:</span>
+    <span id="cat-buttons"></span>
+    <button id="all-on">全選択</button>
+    <button id="all-off">全解除</button>
+    <label class="option"><input type="checkbox" id="show-route" checked>踏査ルート</label>
+    <label class="option" style="border-color:#c62828;color:#c62828;font-weight:600"><input type="checkbox" id="holes-only">穴だけ表示</label>
+    <span class="label" style="margin-left:6px">背景:</span>
+    <button id="preset-overview" title="CS100%＋傾斜0%">俯瞰</button>
+    <button id="preset-slope-emph" title="CS100%＋傾斜40%">坑口強調</button>
+    <button id="preset-slope-only" title="CS0%＋傾斜100%">傾斜のみ</button>
+    <label class="option" title="CS立体図(尾根赤/谷青)の濃さ">CS <input type="range" id="cs-opacity" min="0" max="100" value="100" style="width:60px;vertical-align:middle"></label>
+    <label class="option" title="赤色傾斜図の濃さ（CSに重ねられます）">傾斜 <input type="range" id="slope-opacity" min="0" max="100" value="0" style="width:60px;vertical-align:middle"></label>
+    <span class="stats" id="stats"></span>
+  </div>
+  <div id="main">
+    <div id="sidebar">
+      <input type="text" class="filter-input" id="sidebar-search" placeholder="🔍 キーワード検索（地点・被写体・カテゴリ）">
+      <div id="sidebar-list"></div>
+    </div>
+    <div id="map">
+      <div id="legend">
+        <div class="legend-title">
+          凡例 <button class="legend-toggle" id="legend-toggle">▾</button>
+        </div>
+        <div class="legend-body">
+          <div class="legend-row" style="margin-bottom:2px"><div style="width:18px;height:18px;border-radius:50%;background:#c62828;border:2px solid #fff;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">1</div><div class="legend-label"><b>竪穴</b> ①〜⑥</div></div>
+          <div class="legend-row" style="margin-bottom:3px"><div style="width:18px;height:18px;border-radius:4px;background:#00838f;border:2px solid #fff;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">1</div><div class="legend-label"><b>横穴</b> ①〜③</div></div>
+          <div id="hole-count" style="font-size:10px;color:#c62828;font-weight:700;margin:1px 0 5px;padding:2px 0;border-bottom:1px solid #eee"></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#a1887f;width:9px;height:9px"></div><div class="legend-label">林道・はん場・技師館跡</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#8d6e63;width:9px;height:9px"></div><div class="legend-label">石垣・大遺構</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#4db6ac;width:9px;height:9px"></div><div class="legend-label">川沿い・八千代川橋</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#64b5f6;width:9px;height:9px"></div><div class="legend-label">鵜鷺コミセン展示室</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#ba68c8;width:9px;height:9px"></div><div class="legend-label">鷺浦集落・記念写真</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal">
+  <button id="modal-close">×</button>
+  <div id="modal-image-wrap">
+    <img id="modal-img" alt="">
+  </div>
+  <div id="modal-sub-nav"></div>
+  <div id="modal-caption"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const CATEGORIES = ["鉱山遺構","石垣・土木遺構","信仰","近代産業史","展示資料","景観・地形"];
+
+const MAXZOOM = 22;
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: MAXZOOM, maxNativeZoom: 19
+});
+const gsiPale = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+  attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html'>地理院タイル</a>",
+  maxZoom: MAXZOOM, maxNativeZoom: 18
+});
+const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+  attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html'>地理院タイル(標準)</a>",
+  maxZoom: MAXZOOM, maxNativeZoom: 18
+});
+const gsiPhoto = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+  attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html'>地理院タイル</a>",
+  maxZoom: MAXZOOM, maxNativeZoom: 18
+});
+const gsiRelief = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png', {
+  attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html'>地理院タイル(色別標高図)</a>",
+  maxZoom: MAXZOOM, maxNativeZoom: 15
+});
+
+const map = L.map('map', {
+  center: [35.438, 132.689], zoom: 15, layers: [gsiPale], maxZoom: MAXZOOM
+});
+
+// 自作 傾斜図（国土地理院 DEM5A 5m航空レーザDTMを加工：傾斜白黒100%＋赤白50%重ね）
+const slopeBounds = [[35.4248679, 132.6708984], [35.4606700, 132.7038574]];
+const slopeLayer = L.imageOverlay('assets/slope_5mdem.png', slopeBounds, {
+  opacity: 1.0, interactive: false, className: 'slope-overlay',
+  attribution: "傾斜図：<a href='https://maps.gsi.go.jp/development/ichiran.html'>国土地理院DEM5A(5m)</a>を加工"
+});
+const csLayer = L.imageOverlay('assets/cs_5mdem.png', slopeBounds, {
+  opacity: 1.0, interactive: false, className: 'slope-overlay',
+  attribution: "CS立体図：<a href='https://maps.gsi.go.jp/development/ichiran.html'>国土地理院DEM5A(5m)</a>を加工"
+});
+// 既定：CS立体図を下層に表示、赤色傾斜図は上層（重ねて各々透過調整できる）
+csLayer.addTo(map);
+slopeLayer.setOpacity(0);
+const demLayers = [slopeLayer, csLayer];
+
+L.control.layers({
+  '地理院タイル(淡色)': gsiPale,
+  '地理院タイル(標準)': gsiStd,
+  '地理院タイル(航空写真)': gsiPhoto,
+  '地理院タイル(色別標高)': gsiRelief,
+  'OpenStreetMap': osm
+}, {
+  'CS立体図（自作・DEM5A 5m）': csLayer,
+  '赤色傾斜図（自作・DEM5A 5m）': slopeLayer
+}, {position: 'topright', collapsed: true}).addTo(map);
+// 赤色傾斜図はCSの上に重ねる
+map.on('overlayadd', e => { if (e.layer === slopeLayer) slopeLayer.bringToFront(); });
+
+let allFeatures = [];
+let markers = [];
+let holeCluster = null;
+let routeLine = null;
+const selectedCats = new Set(CATEGORIES);
+let textFilter = '';
+let activeMarker = null;
+let holesOnly = false;
+
+function escAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function sectionClass(section) {
+  return 'section-' + (section || '');
+}
+
+function makeMarker(f) {
+  const p = f.properties;
+  let icon, zoff = 0;
+  if (p.type === 'hole') {
+    const yk = p.hole_type === '横穴' ? ' yokoana' : '';
+    icon = L.divIcon({
+      className: '',
+      html: `<div class="hole-marker${yk}">${p.hole_no}</div>`,
+      iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -16]
+    });
+    zoff = 1000;
+  } else {
+    const secCls = sectionClass(p.route_section);
+    icon = L.divIcon({
+      className: '',
+      html: `<div class="photo-marker ${secCls}"></div>`,
+      iconSize: [13, 13], iconAnchor: [7, 7], popupAnchor: [0, -8]
+    });
+  }
+  const m = L.marker([f.geometry.coordinates[1], f.geometry.coordinates[0]], {icon, zIndexOffset: zoff});
+  m.featureProps = p;
+  m.bindPopup(() => buildPopup(p), {
+    maxWidth: 300, autoPan: true,
+    autoPanPaddingTopLeft: L.point(40, 80),
+    autoPanPaddingBottomRight: L.point(40, 40)
+  });
+  m.on('popupopen', () => { activeMarker = m; highlightSidebarItem(p.id); });
+  return m;
+}
+
+function buildPopup(p) {
+  const cats = (p.categories||[]).map(c => `<span>${escHtml(c)}</span>`).join('');
+  const narrationBlock = p.narration ? `
+    <div class="popup-narration">
+      <span class="speaker">安部勇さんの語り</span><br>${escHtml(p.narration)}
+    </div>` : '';
+  const notesBlock = (p.tourism_note || p.academic_note) ? `
+    <div class="popup-notes">
+      ${p.tourism_note ? `<div class="popup-note-item"><span class="popup-note-label tourism">観光</span><div class="popup-note-text">${escHtml(p.tourism_note)}</div></div>` : ''}
+      ${p.academic_note ? `<div class="popup-note-item"><span class="popup-note-label academic">学術</span><div class="popup-note-text">${escHtml(p.academic_note)}</div></div>` : ''}
+    </div>` : '';
+  const countLabel = p.photo_count > 1 ? `<span class="popup-photo-count">${p.photo_count}枚</span>` : '';
+  const holeBadge = p.type === 'hole'
+    ? `<div class="popup-hole-badge ${p.hole_type==='横穴'?'yoko':'tate'}">${escHtml(p.hole_type)} ${p.hole_no}（穴の位置）</div>`
+      + (p.nfix ? `<div class="popup-fix">📍 撮影GPS ${p.nfix}点の重心で測位</div>` : '')
+    : '';
+
+  const thumbImg = p.thumb ? `<img class="popup-thumb" data-action="open-modal" data-id="${escAttr(p.id)}" src="${escAttr(p.thumb)}" />` : '';
+  const noPhoto = (!p.thumb && p.no_photo_note) ? `<div class="popup-nophoto">${escHtml(p.no_photo_note)}</div>` : '';
+  return `
+    ${thumbImg}${noPhoto}
+    ${holeBadge}
+    <div>
+      <span class="popup-file">${escHtml(p.subject)}</span>
+      <span class="popup-time">${escHtml(p.time)}</span>
+      <span class="popup-route-section">${escHtml(p.route_section)}</span>
+      ${countLabel}
+    </div>
+    <div class="popup-section"><span class="h">説明</span><div class="body">${escHtml(p.description)}</div></div>
+    ${narrationBlock}
+    ${notesBlock}
+    <div class="popup-cats">${cats}</div>
+  `;
+}
+
+// モーダル
+let modalSubPhotos = [];
+let modalIdx = 0;
+
+document.addEventListener('click', ev => {
+  const trigger = ev.target.closest('[data-action="open-modal"]');
+  if (trigger) {
+    ev.preventDefault();
+    openModal(trigger.dataset.id);
+  }
+});
+
+function openModal(id) {
+  const f = allFeatures.find(ff => ff.properties.id === id);
+  if (!f) return;
+  const p = f.properties;
+  modalSubPhotos = (p.sub_photos && p.sub_photos.length) ? p.sub_photos : (p.file ? [p.file] : []);
+  if (!modalSubPhotos.length) return;
+  modalIdx = 0;
+  showModalPhoto(0);
+  buildSubNav();
+  document.getElementById('modal').classList.add('show');
+}
+
+function showModalPhoto(idx) {
+  modalIdx = idx;
+  const file = modalSubPhotos[idx];
+  document.getElementById('modal-img').src = `assets/photos/${file}`;
+  document.getElementById('modal-caption').textContent = `${file}　(${idx+1}/${modalSubPhotos.length})`;
+  document.querySelectorAll('#modal-sub-nav img').forEach((img, i) => {
+    img.classList.toggle('active', i === idx);
+  });
+  const active = document.querySelector('#modal-sub-nav img.active');
+  if (active) active.scrollIntoView({inline:'center', block:'nearest'});
+}
+
+function buildSubNav() {
+  const nav = document.getElementById('modal-sub-nav');
+  if (modalSubPhotos.length <= 1) { nav.innerHTML = ''; return; }
+  nav.innerHTML = modalSubPhotos.map((f, i) =>
+    `<img src="assets/thumbs/${f}" data-idx="${i}" class="${i===0?'active':''}">`
+  ).join('');
+  nav.querySelectorAll('img').forEach(img => {
+    img.addEventListener('click', () => showModalPhoto(parseInt(img.dataset.idx)));
+  });
+}
+
+document.getElementById('modal-close').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('modal').classList.remove('show');
+});
+document.getElementById('modal-image-wrap').addEventListener('click', () => {
+  document.getElementById('modal').classList.remove('show');
+});
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('modal').classList.contains('show')) return;
+  if (e.key === 'Escape') document.getElementById('modal').classList.remove('show');
+  if (e.key === 'ArrowRight' && modalIdx < modalSubPhotos.length - 1) showModalPhoto(modalIdx + 1);
+  if (e.key === 'ArrowLeft' && modalIdx > 0) showModalPhoto(modalIdx - 1);
+});
+
+// フィルタ
+function applyFilter() {
+  let visible = 0;
+  markers.forEach(m => {
+    const p = m.featureProps;
+    let show = true;
+    if (holesOnly && p.type !== 'hole') show = false;
+    const cats = p.categories || [];
+    const catShow = cats.length === 0 || cats.some(c => selectedCats.has(c));
+    if (!catShow) show = false;
+    if (show && textFilter) {
+      const blob = `${p.id} ${p.subject} ${p.description} ${p.route_section} ${(p.categories||[]).join(' ')} ${p.narration||''} ${p.academic_note||''} ${p.tourism_note||''}`.toLowerCase();
+      if (!blob.includes(textFilter)) show = false;
+    }
+    if (p.type === 'hole') {
+      if (show) { if (!holeCluster.hasLayer(m)) holeCluster.addLayer(m); visible++; }
+      else { if (holeCluster.hasLayer(m)) holeCluster.removeLayer(m); }
+    } else {
+      if (show) { if (!map.hasLayer(m)) m.addTo(map); visible++; }
+      else { if (map.hasLayer(m)) map.removeLayer(m); }
+    }
+  });
+  document.getElementById('stats').textContent = `表示: ${visible} / ${allFeatures.length} 地点`;
+  renderSidebar();
+}
+
+function isVisible(m) {
+  return m.featureProps.type === 'hole' ? holeCluster.hasLayer(m) : map.hasLayer(m);
+}
+
+function buildCatButtons(catCounts) {
+  const wrap = document.getElementById('cat-buttons');
+  wrap.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const count = catCounts[cat] || 0;
+    const lbl = document.createElement('label');
+    lbl.className = 'cat';
+    lbl.innerHTML = `<input type="checkbox" data-cat="${cat}" checked>${cat}<span style="color:#999;font-size:10px;">(${count})</span>`;
+    lbl.querySelector('input').addEventListener('change', e => {
+      if (e.target.checked) selectedCats.add(cat); else selectedCats.delete(cat);
+      applyFilter();
+    });
+    wrap.appendChild(lbl);
+  });
+}
+
+document.getElementById('all-on').addEventListener('click', () => {
+  document.querySelectorAll('#cat-buttons input').forEach(i => { i.checked = true; selectedCats.add(i.dataset.cat); });
+  applyFilter();
+});
+document.getElementById('all-off').addEventListener('click', () => {
+  document.querySelectorAll('#cat-buttons input').forEach(i => { i.checked = false; selectedCats.delete(i.dataset.cat); });
+  applyFilter();
+});
+document.getElementById('sidebar-search').addEventListener('input', e => {
+  textFilter = e.target.value.trim().toLowerCase();
+  applyFilter();
+});
+document.getElementById('btn-sidebar').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('hidden');
+});
+
+// サイドバー
+function renderSidebar() {
+  const list = document.getElementById('sidebar-list');
+  const sorted = [...allFeatures].sort((a, b) => (a.properties.id||'').localeCompare(b.properties.id||''));
+  const visibleSet = new Set(markers.filter(isVisible).map(m => m.featureProps.id));
+  list.innerHTML = sorted
+    .filter(f => visibleSet.has(f.properties.id))
+    .map(f => {
+      const p = f.properties;
+      const cats = (p.categories||[]).slice(0,3).map(c => `<span class="badge">${c}</span>`).join('');
+      const thumb = p.thumb ? `<img src="${p.thumb}" loading="lazy">` : `<div class="item-noimg">資料</div>`;
+      return `
+        <div class="item" data-id="${p.id}">
+          ${thumb}
+          <div class="info">
+            <span class="file">${escHtml(p.subject).substring(0,34)}</span><span class="time">${p.time}</span>
+            <div class="place"><span class="section-label">${escHtml(p.route_section)}</span></div>
+            <div class="badges">${cats}</div>
+          </div>
+        </div>`;
+    }).join('');
+  list.querySelectorAll('.item').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.id;
+      const m = markers.find(mk => mk.featureProps.id === id);
+      if (!m) return;
+      if (m.featureProps.type === 'hole' && holeCluster) {
+        holeCluster.zoomToShowLayer(m, () => m.openPopup());
+      } else {
+        map.setView(m.getLatLng(), Math.max(map.getZoom(), 17), {animate: true});
+        m.openPopup();
+      }
+    });
+  });
+}
+
+function highlightSidebarItem(id) {
+  document.querySelectorAll('#sidebar-list .item').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === id);
+  });
+  const target = document.querySelector(`#sidebar-list .item[data-id="${id}"]`);
+  if (target) target.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+
+document.getElementById('legend-toggle').addEventListener('click', () => {
+  const legend = document.getElementById('legend');
+  legend.classList.toggle('collapsed');
+  document.getElementById('legend-toggle').textContent = legend.classList.contains('collapsed') ? '▸' : '▾';
+});
+
+document.getElementById('show-route').addEventListener('change', e => {
+  if (routeLine) { if (e.target.checked) routeLine.addTo(map); else map.removeLayer(routeLine); }
+});
+document.getElementById('holes-only').addEventListener('change', e => {
+  holesOnly = e.target.checked;
+  applyFilter();
+});
+function applyDemLayer(layer, v, top) {   // v=0..1
+  if (v > 0 && !map.hasLayer(layer)) layer.addTo(map);
+  layer.setOpacity(v);
+  if (top && v > 0) layer.bringToFront();
+  if (v === 0 && map.hasLayer(layer)) map.removeLayer(layer);
+}
+function bindDemSlider(id, layer, top) {
+  document.getElementById(id).addEventListener('input', e => applyDemLayer(layer, e.target.value/100, top));
+}
+bindDemSlider('cs-opacity', csLayer, false);     // CS立体図（下層）
+bindDemSlider('slope-opacity', slopeLayer, true); // 赤色傾斜図（上層に重ねる）
+
+// 背景プリセット（スライダ値も同期）
+function setDemPreset(cs, slope) {
+  document.getElementById('cs-opacity').value = cs;
+  document.getElementById('slope-opacity').value = slope;
+  applyDemLayer(csLayer, cs/100, false);
+  applyDemLayer(slopeLayer, slope/100, true);
+}
+document.getElementById('preset-overview').addEventListener('click', () => setDemPreset(100, 0));
+document.getElementById('preset-slope-emph').addEventListener('click', () => setDemPreset(100, 40));
+document.getElementById('preset-slope-only').addEventListener('click', () => setDemPreset(0, 100));
+
+// 起動
+fetch('assets/photos.geojson')
+  .then(r => r.json())
+  .then(gj => {
+    const routeFeature = gj.features.find(f => f.properties.type === 'route');
+    allFeatures = gj.features.filter(f => f.properties.type !== 'route');
+
+    // 穴のカウントを凡例に表示
+    const md = gj.metadata || {};
+    if (md.holes != null) {
+      const hc = document.getElementById('hole-count');
+      if (hc) hc.textContent = `穴：竪穴${md.holes_tate}基＋横穴${md.holes_yoko}か所＝計${md.holes}｜複数写真GPSの重心で測位`;
+    }
+
+    const catCounts = {};
+    allFeatures.forEach(f => {
+      (f.properties.categories||[]).forEach(c => catCounts[c] = (catCounts[c]||0) + 1);
+    });
+    buildCatButtons(catCounts);
+
+    markers = allFeatures.map(f => makeMarker(f));
+    // 穴は密集するためクラスタ群に（クリック/最大ズームで展開）。文脈点は通常マーカー。
+    holeCluster = L.markerClusterGroup({
+      maxClusterRadius: 45,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      spiderfyDistanceMultiplier: 1.6,
+      iconCreateFunction: cl => L.divIcon({
+        className: '',
+        html: `<div class="hole-cluster">${cl.getChildCount()}<small>穴</small></div>`,
+        iconSize: [34, 34]
+      })
+    });
+    markers.forEach(m => {
+      if (m.featureProps.type === 'hole') holeCluster.addLayer(m);
+      else m.addTo(map);
+    });
+    map.addLayer(holeCluster);
+
+    if (routeFeature) {
+      const coords = routeFeature.geometry.coordinates.map(c => [c[1], c[0]]);
+      routeLine = L.polyline(coords, {
+        color: '#5d4037', weight: 2.5, opacity: 0.55, dashArray: '6,4', interactive: false
+      });
+      routeLine.addTo(map);
+    }
+
+    document.getElementById('stats').textContent = `表示: ${markers.length} / ${markers.length} 地点`;
+    renderSidebar();
+    const group = L.featureGroup(markers);
+    map.fitBounds(group.getBounds().pad(0.12));
+
+    if (window.innerWidth <= 768) {
+      document.getElementById('sidebar').classList.add('hidden');
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    alert('photos.geojson の読み込みに失敗しました: ' + err);
+  });
+</script>
+</body>
+</html>

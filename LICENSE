@@ -1,0 +1,21 @@
+鷺銅山・鵜峠鉱山 フィールドワーク WebGIS
+Copyright (c) 2026 守山基樹 / 株式会社エブリプラン (Motoki Moriyama / EveryPlan Co., Ltd.)
+
+本リポジトリのコンテンツ（写真、解説テキスト、GeoJSON、傾斜図/CS立体図の成果物、
+HTML/CSS/JavaScript）は、特記なき限り
+クリエイティブ・コモンズ 表示 4.0 国際 (CC BY 4.0) の下で提供されます。
+You are free to share and adapt the material for any purpose, even commercially,
+under the terms of CC BY 4.0, provided you give appropriate credit.
+ライセンス全文: https://creativecommons.org/licenses/by/4.0/legalcode.ja
+
+表示（クレジット）の例 / Attribution:
+  「鷺銅山フィールドワークWebGIS（守山基樹／株式会社エブリプラン, CC BY 4.0）」
+
+第三者データの出典（本ライセンスの対象外。各提供元の規約に従ってください）:
+- 背景の傾斜図・CS立体図は「国土地理院 数値標高モデル（DEM5A・5mメッシュ）」を加工して作成。
+- 地図タイル: 国土地理院（地理院タイル） https://maps.gsi.go.jp/development/ichiran.html
+- 地図タイル: © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+- ライブラリ: Leaflet (BSD-2-Clause), Leaflet.markercluster (MIT)
+
+注記: 鵜鷺コミュニティセンター展示資料の翻写および来訪記念写真は、
+著作権・肖像権への配慮から本公開版には含まれていません。
